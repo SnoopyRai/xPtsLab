@@ -2,6 +2,8 @@
 
 Predicts Fantasy Premier League points for each player over the next one to six gameweeks, by simulating every match 10,000 times and blending the result with a machine-learning model.
 
+**[Try the demo](https://xptslab.pages.dev)**: how it works, then the app itself with data saved on 27 December 2026. No sign-in needed.
+
 ## At a glance
 
 - Simulates every match 10,000 times and blends the result with a LightGBM model.
@@ -10,7 +12,7 @@ Predicts Fantasy Premier League points for each player over the next one to six 
 - Chooses squad, transfers, line-up and captain with integer programming.
 - Includes a test that scrambles later results to check they cannot leak into predictions.
 
-A web app built on these models is kept private.
+This repository holds the models, tests and results. The web app's own code is kept private.
 
 ## Use it
 
