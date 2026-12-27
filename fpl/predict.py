@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from .config import OUTPUTS, PARAMS, Params
-from .data_ingest import POS, gwi, live_season, load_manual_odds
+from .data_ingest import POS, gwi, live_season
 from .optimizer import optimise, prune
 from .pipeline import fit_models, predict_gws
 
@@ -62,18 +62,12 @@ def availability(players: pd.DataFrame, next_gwi: int, now: pd.Timestamp):
     return f
 
 
-def predict_live(D: dict, live: dict, horizon=6, odds_csv=None, params: Params = PARAMS):
+def predict_live(D: dict, live: dict, horizon=6, params: Params = PARAMS):
     season = live_season(live)
     nxt = next((e["id"] for e in live["bootstrap"]["events"] if e["is_next"]), None)
     if nxt is None:
         raise SystemExit("The season has no upcoming gameweek.")
     g, now = gwi(season, nxt), pd.Timestamp(live["fetched_at"])
-    if odds_csv:
-        o = load_manual_odds(odds_csv, D["fx"])
-        fx = D["fx"].merge(o, on=["season", "home", "away"], how="left", suffixes=("", "_u"))
-        for c in ("odds_h", "odds_a"):
-            fx[c] = fx.pop(f"{c}_u").fillna(fx[c]).astype(float)
-        D = D | {"fx": fx}
     pl = live_players(live)
     models = fit_models(D, g, params)
     P = predict_gws(D, models, pl.drop(columns=["id", "status", "news", "chance"]), g,
@@ -82,7 +76,7 @@ def predict_live(D: dict, live: dict, horizon=6, odds_csv=None, params: Params =
     P = P.merge(pl[["code", "id", "status", "news"]], on="code")
     nf = D["fx"][D["fx"]["gwi"] == g]
     return P, {"season": season, "gw": nxt, "gwi": g, "fixtures": len(nf),
-               "with_odds": int(nf["odds_h"].notna().sum()), "models": models}
+               "models": models}
 
 
 def ranked_table(P: pd.DataFrame, live: dict, g: int) -> pd.DataFrame:

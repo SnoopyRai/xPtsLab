@@ -8,7 +8,7 @@ from fpl.optimizer import SQUAD, optimise, score_team
 from fpl.predict import return_date
 from fpl.scoring import bonus_from_bps, rules_for
 from fpl.simulate import sample_starts, simulate_fixture
-from fpl.team_model import goals_from_odds, score_matrix
+from fpl.team_model import score_matrix
 
 
 def test_score_matrix_sums_to_one_and_keeps_means():
@@ -16,14 +16,6 @@ def test_score_matrix_sums_to_one_and_keeps_means():
     assert m.sum() == pytest.approx(1)
     assert (m.sum(1) * np.arange(11)).sum() == pytest.approx(1.7, abs=0.02)
     assert m[0, 0] > score_matrix(1.7, 1.1, 0)[0, 0]          # negative rho: more 0-0
-
-
-def test_odds_inversion_recovers_goals():
-    m = score_matrix(1.9, 0.9, -0.05)
-    i, j = np.indices(m.shape)
-    p = [m[i > j].sum(), m[i == j].sum(), m[i < j].sum(), m[i + j > 2].sum(), m[i + j <= 2].sum()]
-    odds = 1 / (np.array(p) * 1.05)                           # with a 5% margin
-    assert goals_from_odds(odds[None])[0] == pytest.approx([1.9, 0.9], abs=0.05)
 
 
 @pytest.mark.parametrize("bps,want", [

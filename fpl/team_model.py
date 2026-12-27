@@ -1,4 +1,4 @@
-"""Time-decayed Dixon-Coles model for scorelines, plus bookmaker blending."""
+"""Time-decayed Dixon-Coles model for scorelines."""
 from __future__ import annotations
 
 import numpy as np
@@ -23,27 +23,6 @@ def score_matrix(lh, la, rho=0.0):
     m[..., 1, 0] *= np.maximum(1 + la * rho, 1e-9)
     m[..., 1, 1] *= np.maximum(1 - rho, 1e-9)
     return m / m.sum((-1, -2), keepdims=True)
-
-
-def goals_from_odds(o: np.ndarray, rho: float = -0.05) -> np.ndarray:
-    """Expected goals that best reproduce 1X2 and over/under 2.5 odds (margin removed)."""
-    p1 = 1 / o[:, :3]
-    p1 /= p1.sum(1, keepdims=True)
-    pu = 1 / o[:, 3:]
-    over = pu[:, 0] / pu.sum(1)
-    grid = np.exp(np.linspace(np.log(0.2), np.log(4.5), 90))
-    H, A = np.meshgrid(grid, grid, indexing="ij")
-    m = score_matrix(H.ravel(), A.ravel(), rho)
-    i, j = np.meshgrid(_G, _G, indexing="ij")
-    model = np.stack([m[:, i > j].sum(1), m[:, i == j].sum(1), m[:, i < j].sum(1),
-                      m[:, (i + j) > 2].sum(1)], 1)
-    out = np.empty((len(o), 2))
-    for k, t in enumerate(np.column_stack([p1, over])):
-        err = ((model - t) ** 2).sum(1)
-        best = np.argsort(err)[:4]                       # average neighbours: sub-grid accuracy
-        w = 1 / (err[best] + 1e-7)
-        out[k] = (w @ H.ravel()[best] / w.sum(), w @ A.ravel()[best] / w.sum())
-    return out
 
 
 def team_matches(m: pd.DataFrame, fx: pd.DataFrame) -> pd.DataFrame:
@@ -106,14 +85,9 @@ class DixonColes:
         self.rho = float(minimize_scalar(rho_nll, bounds=(-0.15, 0.1), method="bounded").x)
         return self
 
-    def lambdas(self, fx: pd.DataFrame, use_odds=True) -> pd.DataFrame:
-        """Expected goals for each fixture; blends odds (geometrically) where present."""
+    def lambdas(self, fx: pd.DataFrame) -> pd.DataFrame:
+        """Expected goals for each fixture."""
         att, dfn = fx["home"].map(self.att), fx["home"].map(self.dfn)
         oatt, odfn = fx["away"].map(self.att), fx["away"].map(self.dfn)
         lh, la = np.exp(self.mu + self.home + att + odfn), np.exp(self.mu + oatt + dfn)
-        if "odds_h" in fx:
-            has = fx["odds_h"].notna() & use_odds
-            w = self.p.odds_weight
-            lh = lh.where(~has, lh ** (1 - w) * fx["odds_h"].astype(float) ** w)
-            la = la.where(~has, la ** (1 - w) * fx["odds_a"].astype(float) ** w)
         return fx.assign(lh=lh.astype(float), la=la.astype(float))

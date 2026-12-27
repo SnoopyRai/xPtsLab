@@ -31,5 +31,4 @@ def test_future_results_do_not_change_predictions():
         m2.loc[fut, c] = rng.permutation(m2.loc[fut, c].to_numpy()) * 3 + 1
     f2 = fx2["gwi"] >= g
     fx2.loc[f2, ["hg", "ag"]] = rng.integers(0, 9, (f2.sum(), 2))
-    fx2.loc[fx2["gwi"] > g, ["odds_h", "odds_a"]] = 9.0       # later odds are not known yet
     pd.testing.assert_frame_equal(a, _predict(m2, fx2, g))

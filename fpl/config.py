@@ -16,7 +16,6 @@ class Params:
     team_xg_weight: float = 0.75       # strength target = w*xG + (1-w)*goals
     team_ridge: float = 3.0            # shrink team strength to its prior
     promoted_shift: float = 0.22       # prior: promoted sides attack less, concede more
-    odds_weight: float = 0.7           # weight on bookmaker goal expectation when available
     # player rates
     rate_half_life: float = 240.0      # days
     prior_nineties: float = 6.0        # strength of shrinkage to the position/price prior

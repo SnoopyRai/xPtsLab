@@ -9,7 +9,7 @@ def _update(live_refresh=True):
     from .pipeline import get_prepared
     from .scoring import check_live_rules, rules_for
     live = fetch_live(refresh=live_refresh)
-    build(live, refresh_odds=True)
+    build(live)
     for msg in check_live_rules(rules_for(live_season(live)), live["bootstrap"]["game_config"]["scoring"]):
         print("WARNING, scoring rules differ:", msg)
     get_prepared(rebuild=True)
@@ -35,7 +35,6 @@ def main(argv=None):
         p = sub.add_parser(name, help=h)
         p.add_argument("--no-update", action="store_true", help="reuse the last download")
         p.add_argument("--horizon", type=int, default=6, help="gameweeks ahead (default 6)")
-        p.add_argument("--odds", help="CSV with your own goal totals / clean-sheet odds")
         p.add_argument("--top", type=int, default=30)
         if name == "squad":
             p.add_argument("--team", help="your 15 FPL player ids, comma separated")
@@ -73,7 +72,7 @@ def main(argv=None):
         from .pipeline import get_prepared
         live = fetch_live(refresh=False) if a.no_update else _update()
         D = get_prepared()
-        P, meta = pr.predict_live(D, live, a.horizon, a.odds)
+        P, meta = pr.predict_live(D, live, a.horizon)
         table, hz = pr.ranked_table(P, live, meta["gwi"]), pr.horizon_table(P, live)
         path = pr.save(table, hz, meta)
         results.save_live(P, meta["season"], meta["gwi"], live)
@@ -83,8 +82,8 @@ def main(argv=None):
                 job()
             except Exception as e:
                 print(f"WARNING, could not update {what}: {e}")
-        print(f"{meta['season']} GW{meta['gw']}: {meta['fixtures']} fixtures, "
-              f"{meta['with_odds']} with bookmaker odds (data from {live['fetched_at'][:16]} UTC)")
+        print(f"{meta['season']} GW{meta['gw']}: {meta['fixtures']} fixtures "
+              f"(data from {live['fetched_at'][:16]} UTC)")
         if a.cmd == "predict":
             print(table.drop(columns=["news", "other_pts"]).head(a.top).to_string(index=False))
             print(f"\nSaved {path}")

@@ -3,7 +3,6 @@
 * Past seasons: Vaastav's FPL dataset (per-player per-match CSVs).
 * Current season: official FPL API. Each run also saves a pre-deadline snapshot, because
   historic injury flags are not published anywhere reliable.
-* Optional: football-data.co.uk odds, or your own data/odds.csv.
 
 Players are keyed by FPL `code` and teams by team `code`; both are stable across seasons,
 unlike the per-season `id`.
@@ -23,9 +22,7 @@ from .config import CACHE, RAW, SEASONS, SNAPSHOTS
 
 API = "https://fantasy.premierleague.com/api/"
 VAASTAV = "https://raw.githubusercontent.com/vaastav/Fantasy-Premier-League/master/data/"
-FOOTBALL_DATA = "https://www.football-data.co.uk/"
 POS = {1: "GK", 2: "DEF", 3: "MID", 4: "FWD", "GKP": "GK"}
-FD_ALIAS = {"Man United": "Man Utd", "Tottenham": "Spurs", "Sheffield United": "Sheffield Utd"}
 
 STATS = ["minutes", "starts", "goals_scored", "assists", "clean_sheets", "goals_conceded",
          "own_goals", "penalties_saved", "penalties_missed", "yellow_cards", "red_cards",
@@ -181,69 +178,9 @@ def _impute(m: pd.DataFrame) -> pd.DataFrame:
     return m
 
 
-# ---------------------------------------------------------------- odds
-def load_odds(fx: pd.DataFrame, refresh: bool = False) -> pd.DataFrame:
-    """Bookmaker expected goals per fixture: season, home, away, odds_h, odds_a."""
-    from .team_model import goals_from_odds
-    frames = []
-    names = pd.concat([fx[["season", "home_name", "home"]].set_axis(["season", "n", "c"], axis=1),
-                       fx[["season", "away_name", "away"]].set_axis(["season", "n", "c"], axis=1)
-                       ]).drop_duplicates()
-    for s in fx["season"].unique():
-        latest, tag = s == fx["season"].max(), s[2:4] + s[5:7]
-        lookup = names[names["season"] == s].set_index("n")["c"].to_dict()
-
-        def code(n):
-            n = FD_ALIAS.get(n, n)
-            return lookup.get(n) or next((c for k, c in lookup.items() if k.startswith(n)), None)
-        srcs = [(RAW / "odds" / f"{tag}.csv", f"mmz4281/{tag}/E0.csv")]
-        if latest:
-            srcs.append((RAW / "odds" / "upcoming.csv", "fixtures.csv"))
-        for path, url in srcs:
-            try:
-                o = pd.read_csv(_cached(path, FOOTBALL_DATA + url, refresh and latest),
-                                encoding="utf-8-sig", on_bad_lines="skip")
-            except (RuntimeError, requests.HTTPError):
-                continue
-            o = o[o["Div"] == "E0"]
-            cols = ["AvgH", "AvgD", "AvgA", "Avg>2.5", "Avg<2.5"]   # pre-match, NOT closing
-            if o.empty or not set(cols) <= set(o):
-                continue
-            o = o.dropna(subset=cols)
-            if o.empty:
-                continue
-            g = goals_from_odds(o[cols].to_numpy(float))
-            frames.append(pd.DataFrame({"season": s, "home": o["HomeTeam"].map(code),
-                                        "away": o["AwayTeam"].map(code),
-                                        "odds_h": g[:, 0], "odds_a": g[:, 1]}))
-    if not frames:
-        return pd.DataFrame(columns=["season", "home", "away", "odds_h", "odds_a"])
-    return pd.concat(frames).drop_duplicates(["season", "home", "away"], keep="last")
-
-
-def load_manual_odds(path, fx: pd.DataFrame) -> pd.DataFrame:
-    """User CSV: home,away (FPL team names) plus home_goals,away_goals and/or
-    home_cs,away_cs (clean-sheet probabilities 0-1)."""
-    o = pd.read_csv(path).reindex(columns=["home", "away", "home_goals", "away_goals",
-                                           "home_cs", "away_cs"])
-    latest = fx[fx["season"] == fx["season"].max()]
-    code = pd.concat([latest.set_index("home_name")["home"],
-                      latest.set_index("away_name")["away"]]).to_dict()
-    unknown = (set(o["home"]) | set(o["away"])) - set(code)
-    if unknown:
-        raise ValueError(f"Unknown team names in {path}: {sorted(unknown)}")
-
-    def lam(goals, cs_against):
-        c = -np.log(cs_against.clip(0.01, 0.99))
-        return goals.where(goals.notna() & c.isna(), c.where(goals.isna(), (goals + c) / 2))
-    return pd.DataFrame({"season": latest["season"].iloc[0], "home": o["home"].map(code),
-                         "away": o["away"].map(code), "odds_h": lam(o["home_goals"], o["away_cs"]),
-                         "odds_a": lam(o["away_goals"], o["home_cs"])}).dropna()
-
-
 # ---------------------------------------------------------------- entry points
-def build(live: dict | None = None, refresh_odds: bool = False):
-    """Return (player matches, fixtures with odds). Cached to parquet."""
+def build(live: dict | None = None):
+    """Return (player matches, fixtures). Cached to parquet."""
     ms, fs = [], []
     current = live_season(live) if live else None
     files = ["teams.csv", "fixtures.csv", "gws/merged_gw.csv", "players_raw.csv"]
@@ -260,7 +197,6 @@ def build(live: dict | None = None, refresh_odds: bool = False):
         ms.append(m), fs.append(f)
     m = _impute(pd.concat(ms, ignore_index=True)).sort_values(["kickoff", "code"], ignore_index=True)
     f = pd.concat(fs, ignore_index=True)
-    f = f.merge(load_odds(f, refresh_odds), on=["season", "home", "away"], how="left")
     CACHE.mkdir(parents=True, exist_ok=True)
     m.to_parquet(CACHE / "matches.parquet"), f.to_parquet(CACHE / "fixtures.parquet")
     return m, f

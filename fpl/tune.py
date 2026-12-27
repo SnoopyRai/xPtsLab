@@ -13,7 +13,7 @@ from .pipeline import DixonColes, compute_rates, deadline, fit_models, get_prepa
 from . import backtest as bt
 
 GRID = {
-    "odds_weight": [0.0, 0.4, 0.7, 1.0], "team_half_life": [100, 200, 400],
+    "team_half_life": [100, 200, 400],
     "team_xg_weight": [0.5, 0.75, 1.0], "team_ridge": [1.0, 3.0, 8.0],
     "promoted_shift": [0.1, 0.22, 0.35], "rate_half_life": [120, 240, 480],
     "prior_nineties": [3.0, 6.0, 12.0], "finishing_weight": [0.0, 0.15, 0.4],

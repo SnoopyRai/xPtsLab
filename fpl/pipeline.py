@@ -82,8 +82,7 @@ def predict_gws(D, models, players, g: int, gws, params: Params = PARAMS, availa
         fx = D["fx"][D["fx"]["gwi"] == h]
         if fx.empty:
             continue
-        # odds are only published for the coming round; never use later rounds' odds
-        lam = models["dc"].lambdas(fx, use_odds=(h == g))
+        lam = models["dc"].lambdas(fx)
         r = attach(make_rows(players, fx), D["states"], asof_gwi=g)
         r = add_lambdas(r, lam)
         r = r.join(models["minutes"].predict(r))

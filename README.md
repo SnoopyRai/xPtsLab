@@ -27,12 +27,10 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 `python main.py auto` does the same, but only if a deadline is within 24 hours; otherwise it prints `SKIP`. The nightly scheduled task uses it, because FPL deadlines move between days.
 
-To use your own odds, pass `--odds my_odds.csv` with columns `home,away` and any of `home_goals,away_goals,home_cs,away_cs` (clean-sheet chances from 0 to 1). Team names are as FPL writes them.
-
 ## The phases
 
 ### 1. Data: `data_ingest.py`
-Past seasons (2021-22 onwards) come from Vaastav's FPL dataset, the current one from the official API, and odds from football-data.co.uk. Players and teams are matched by FPL's permanent `code`, because the ordinary `id` changes every season. A player's team is read from the fixture, so transfers do not corrupt history.
+Past seasons (2021-22 onwards) come from Vaastav's FPL dataset and the current one from the official API. Players and teams are matched by FPL's permanent `code`, because the ordinary `id` changes every season. A player's team is read from the fixture, so transfers do not corrupt history.
 
 Two gaps are filled. FPL published no xG or start data before December 2022, so earlier values are estimated from threat, creativity and minutes. Penalties are not recorded, so past penalty takers are inferred from matches with high xG but low threat; live predictions use FPL's penalty order instead.
 
@@ -44,7 +42,7 @@ Rolling form, starts, minutes and per-90 numbers. All of them pass through one j
 Transfers in and out before the deadline are also used. They are a legitimate, testable signal of injury news.
 
 ### 3. Team strength: `team_model.py`
-A Dixon-Coles model rates each team's attack and defence from xG and goals, with recent matches counting more. It gives a probability for every scoreline. Odds are blended in when available.
+A Dixon-Coles model rates each team's attack and defence from xG and goals, with recent matches counting more. It gives a probability for every scoreline.
 
 ### 4. Minutes: `minutes_model.py`
 Predicts the chance of starting, the chance of coming on, and minutes played. Start chances are balanced so that each team fields eleven players: if a regular is out, his replacements gain. Live injury percentages are applied here.
@@ -79,24 +77,23 @@ Results for regulars, defined before each deadline as players averaging 45+ minu
 | | 2025-26 model | 2025-26 season average | 2026-27 model (16 GWs) | 2026-27 season average |
 |---|---:|---:|---:|---:|
 | Average error (MAE), points | 2.18 | 2.38 | 2.21 | 2.50 |
-| RMSE | 2.95 | 3.21 | 2.96 | 3.31 |
-| Rank correlation (Spearman) | 0.42 | 0.23 | 0.39 | 0.24 |
-| Top-10 hit rate | 19% | 15% | 16% | 11% |
-| Top-20 hit rate | 24% | 19% | 28% | 18% |
-| Captain's points per week, before doubling | 7.0 | 6.3 | 7.9 | 4.1 |
-| Simulated squad, no chips | 2158 | 2019 | 970 | 792 |
+| RMSE | 2.95 | 3.21 | 2.95 | 3.31 |
+| Rank correlation (Spearman) | 0.42 | 0.23 | 0.40 | 0.24 |
+| Top-10 hit rate | 18% | 15% | 17% | 11% |
+| Top-20 hit rate | 23% | 19% | 29% | 18% |
+| Captain's points per week, before doubling | 6.7 | 6.3 | 7.9 | 4.1 |
+| Simulated squad, no chips | 2184 | 2019 | 917 | 792 |
 
-- **Averages are well calibrated.** The top tenth of players in 2025-26 were predicted 4.14 points and scored 4.14.
+- **Averages are well calibrated.** The top tenth of players in 2025-26 were predicted 4.10 points and scored 4.15.
 - **Single weeks are mostly luck.** Expect to be about two points out per player, and to name two of the top ten.
-- **This season**, the simulated squad has 970 points; the average FPL manager has 858, with chips allowed. One part-season is encouraging, not proof.
+- **This season**, the simulated squad has 917 points; the average FPL manager has 858, with chips allowed. One part-season is encouraging, not proof.
 - **Captain picks are noisy.** The 2025-26 gain is within chance.
-- **Bookmaker odds barely helped** player predictions. The model works without them.
+- **Betting odds are not used.** An earlier version blended them in. Removing them left the average error on unseen seasons unchanged, at 2.19 points. The saved GW17 forecast in this repository was made before that change.
 - **FPL's archived `xP` is not a fair benchmark.** It was saved after matches and contains their results.
 
 ## Known limits
 
 - **The backtest has no injury flags**, because no trustworthy history exists. Live runs have them. That should help, but it is not yet measured.
-- **Odds are collected shortly before each round** and some may postdate the FPL deadline by hours.
 - **Fixture moves:** the backtest knows the final gameweek of rescheduled matches, so double gameweeks can be seen up to two weeks ahead.
 - **2026-27 bonus rules changed**, but exact values were not confirmed. Baseline bonus rates learn the change from results.
 - **Not modelled:** cup and European matches, manager quotes, tactical changes, chips.
@@ -109,6 +106,5 @@ Copyright (c) 2026 Anoobis. [All rights reserved](LICENSE): you may read the cod
 
 - [Fantasy Premier League](https://fantasy.premierleague.com/): current players, fixtures and availability
 - [Vaastav's Fantasy-Premier-League dataset](https://github.com/vaastav/Fantasy-Premier-League): past seasons
-- [football-data.co.uk](https://www.football-data.co.uk/): betting odds
 
 Check each source's terms before reusing its data. This is an independent project, not affiliated with or endorsed by the Premier League or Fantasy Premier League. Predictions are estimates, not guarantees.
